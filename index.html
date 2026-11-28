@@ -1,12 +1,268 @@
+
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Typebot VIP</title>
+<title>TYPEBOT VIP</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#f4f5f9;color:#222}
+header{background:#17152b;color:white;padding:20px;text-align:center}
+header h1{margin:0;color:#ffca28}
+nav{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;padding:12px;background:#292544}
+button{border:0;border-radius:8px;padding:11px 15px;background:#ffca28;color:#17152b;font-weight:bold;cursor:pointer}
+nav button{background:#fff}
+main{max-width:1000px;margin:auto;padding:16px}
+section{display:none}
+section.active{display:block}
+input,textarea,select{width:100%;padding:12px;margin:7px 0 14px;border:1px solid #ccc;border-radius:8px;font-size:16px}
+.card{background:white;border-radius:12px;padding:14px;margin:10px 0;box-shadow:0 2px 8px #0001}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.product{text-align:center}
+.product .photo{height:130px;background:#eee;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:55px;overflow:hidden}
+.product img{width:100%;height:130px;object-fit:contain}
+.price{font-size:22px;color:#168344;font-weight:bold}
+.small{color:#666;font-size:13px}
+footer{text-align:center;padding:25px;color:#666}
+</style>
 </head>
 <body>
-<h1>Bem-vindo ao Typebot VIP!</h1>
-<p>Nosso projeto está começando.</p>
+
+<header>
+<h1>TYPEBOT VIP</h1>
+<p>Seu marketplace de compras e vendas!</p>
+</header>
+
+<nav>
+<button onclick="showPage('home')">Início</button>
+<button onclick="showPage('seller')">Vender</button>
+<button onclick="showPage('cart')">Carrinho 🛒</button>
+<button onclick="showPage('affiliate')">Afiliados</button>
+</nav>
+
+<main>
+<section id="home" class="active">
+<h2>Encontre seu produto</h2>
+<input id="search" placeholder="Pesquisar produtos..." oninput="renderProducts()">
+<div id="products" class="grid"></div>
+</section>
+
+<section id="seller">
+<h2>Cadastro de produto</h2>
+<div class="card">
+<label>Nome do produto</label>
+<input id="pname" placeholder="Ex: Camiseta">
+<label>Preço (R$)</label>
+<input id="pprice" type="number" min="0.01" step="0.01" placeholder="Ex: 49.90">
+<label>Link da foto (opcional)</label>
+<input id="pimage" placeholder="https://...">
+<label>Descrição</label>
+<textarea id="pdesc" placeholder="Descreva seu produto"></textarea>
+<button onclick="addProduct()">Cadastrar produto</button>
+<p class="small">Nesta demonstração, os produtos ficam salvos somente neste navegador.</p>
+</div>
+<h3>Meus produtos cadastrados</h3>
+<div id="myproducts"></div>
+</section>
+
+<section id="cart">
+<h2>Meu carrinho</h2>
+<div id="cartitems"></div>
+<h3 id="total"></h3>
+<div class="card">
+<h3>Finalizar pedido (demonstração)</h3>
+<label>Seu nome</label>
+<input id="buyername" placeholder="Seu nome">
+<label>Seu e-mail</label>
+<input id="buyeremail" type="email" placeholder="seuemail@email.com">
+<button onclick="checkout()">Registrar pedido de demonstração</button>
+<p class="small">Esta etapa não cobra dinheiro nem envia e-mail.</p>
+</div>
+</section>
+
+<section id="affiliate">
+<h2>Área de afiliados</h2>
+<div class="card">
+<h3>Compartilhe o TYPEBOT VIP</h3>
+<p>Divulgue a plataforma para outras pessoas.</p>
+<button onclick="copyReferral()">Copiar link de divulgação</button>
+<p id="refmessage" class="small"></p>
+<p class="small">O acompanhamento de indicações e comissões ainda precisa ser conectado a um sistema real.</p>
+</div>
+</section>
+</main>
+
+<footer>TYPEBOT VIP - Marketplace</footer>
+
+<script>
+const initialProducts = [
+{id:1,name:"Camiseta",price:39.90,image:"",desc:"Camiseta para o dia a dia."},
+{id:2,name:"Tênis",price:119.90,image:"",desc:"Tênis confortável."},
+{id:3,name:"Mochila",price:79.90,image:"",desc:"Mochila para seus passeios."},
+{id:4,name:"Relógio",price:59.90,image:"",desc:"Relógio estiloso."}
+];
+
+function load(key,fallback){
+try{return JSON.parse(localStorage.getItem(key)) ?? fallback}
+catch(e){return fallback}
+}
+let products=load("tv_products",initialProducts);
+let cart=load("tv_cart",[]);
+
+function save(){
+localStorage.setItem("tv_products",JSON.stringify(products));
+localStorage.setItem("tv_cart",JSON.stringify(cart));
+}
+
+function showPage(id){
+document.querySelectorAll("main section").forEach(s=>s.classList.remove("active"));
+document.getElementById(id).classList.add("active");
+if(id==="home")renderProducts();
+if(id==="cart")renderCart();
+if(id==="seller")renderMyProducts();
+}
+
+function money(value){
+return Number(value).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
+}
+
+function safe(value){
+return String(value).replace(/[&<>"']/g,c=>({
+"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+}[c]));
+}
+
+function renderProducts(){
+const term=document.getElementById("search").value.toLowerCase();
+const list=products.filter(p=>(p.name+" "+p.desc).toLowerCase().includes(term));
+document.getElementById("products").innerHTML=list.length?list.map(p=>`
+<div class="card product">
+<div class="photo">${p.image?`<img src="${safe(p.image)}" alt="">`:"🛍️"}</div>
+<h3>${safe(p.name)}</h3>
+<p>${safe(p.desc)}</p>
+<div class="price">${money(p.price)}</div>
+<button onclick="addToCart(${p.id})">Adicionar ao carrinho</button>
+</div>`).join(""):"<p>Nenhum produto encontrado.</p>";
+}
+
+function addProduct(){
+const name=document.getElementById("pname").value.trim();
+const price=Number(document.getElementById("pprice").value);
+const image=document.getElementById("pimage").value.trim();
+const desc=document.getElementById("pdesc").value.trim();
+
+if(!name||!Number.isFinite(price)||price<=0){
+alert("Preencha o nome e um preço válido.");
+return;
+}
+if(image&&!/^https?:\/\//i.test(image)){
+alert("O link da foto precisa começar com http:// ou https://");
+return;
+}
+products.push({id:Date.now(),name,price,image,desc});
+save();
+document.getElementById("pname").value="";
+document.getElementById("pprice").value="";
+document.getElementById("pimage").value="";
+document.getElementById("pdesc").value="";
+renderMyProducts();
+alert("Produto cadastrado nesta demonstração!");
+}
+
+function renderMyProducts(){
+document.getElementById("myproducts").innerHTML=products.map(p=>`
+<div class="card">
+<strong>${safe(p.name)}</strong> - ${money(p.price)}
+<button onclick="removeProduct(${p.id})">Excluir</button>
+</div>`).join("");
+}
+
+function removeProduct(id){
+products=products.filter(p=>p.id!==id);
+cart=cart.filter(item=>item.id!==id);
+save();
+renderMyProducts();
+}
+
+function addToCart(id){
+const p=products.find(x=>x.id===id);
+if(!p)return;
+const item=cart.find(x=>x.id===id);
+if(item)item.qty++;
+else cart.push({id:p.id,qty:1});
+save();
+alert("Produto adicionado ao carrinho!");
+}
+
+function renderCart(){
+let total=0;
+document.getElementById("cartitems").innerHTML=cart.length?cart.map(item=>{
+const p=products.find(x=>x.id===item.id);
+if(!p)return "";
+total+=p.price*item.qty;
+return `<div class="card">
+<strong>${safe(p.name)}</strong>
+<p>${money(p.price)} x ${item.qty}</p>
+<button onclick="changeQty(${p.id},-1)">-</button>
+<button onclick="changeQty(${p.id},1)">+</button>
+<button onclick="removeFromCart(${p.id})">Remover</button>
+</div>`;
+}).join(""):"<p>Seu carrinho está vazio.</p>";
+document.getElementById("total").textContent="Total: "+money(total);
+}
+
+function changeQty(id,amount){
+const item=cart.find(x=>x.id===id);
+if(!item)return;
+item.qty+=amount;
+if(item.qty<=0)cart=cart.filter(x=>x.id!==id);
+save();
+renderCart();
+}
+
+function removeFromCart(id){
+cart=cart.filter(x=>x.id!==id);
+save();
+renderCart();
+}
+
+function checkout(){
+const name=document.getElementById("buyername").value.trim();
+const email=document.getElementById("buyeremail").value.trim();
+if(!cart.length){alert("Seu carrinho está vazio.");return}
+if(!name||!email||!email.includes("@")){
+alert("Preencha seu nome e um e-mail válido.");
+return;
+}
+const orders=load("tv_orders",[]);
+orders.push({
+name,email,
+items:cart,
+date:new Date().toLocaleString("pt-BR")
+});
+localStorage.setItem("tv_orders",JSON.stringify(orders));
+cart=[];
+save();
+renderCart();
+alert("Pedido de demonstração registrado neste aparelho!");
+}
+
+function copyReferral(){
+const link=location.origin+location.pathname+"?indicacao=vip";
+if(navigator.clipboard){
+navigator.clipboard.writeText(link).then(()=>{
+document.getElementById("refmessage").textContent="Link copiado!";
+}).catch(()=>{
+document.getElementById("refmessage").textContent=link;
+});
+}else{
+document.getElementById("refmessage").textContent=link;
+}
+}
+
+renderProducts();
+</script>
 </body>
 </html>
+
